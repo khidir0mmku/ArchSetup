@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Modul 06 (Opsional): Manajemen daya laptop & catatan konfigurasi suhu/kipas
+# Module 06 (Optional): Laptop power management and thermal/fan configuration notes
 
 DRY_RUN="${DRY_RUN:-0}"
 
@@ -9,6 +9,7 @@ readonly GREEN='\033[0;32m'
 readonly YELLOW='\033[1;33m'
 readonly RED='\033[0;31m'
 readonly BLUE='\033[0;34m'
+readonly BOLD='\033[1m'
 readonly RESET='\033[0m'
 
 log_info()  { printf '%b[INFO]%b %s\n' "${BLUE}" "${RESET}" "$*"; }
@@ -20,11 +21,11 @@ for arg in "$@"; do
     case "${arg}" in
         --dry-run) DRY_RUN=1 ;;
         -h|--help)
-            echo "Penggunaan: $(basename "$0") [--dry-run]"
+            echo "Usage: $(basename "$0") [--dry-run]"
             exit 0
             ;;
         *)
-            log_error "Opsi tidak dikenal: ${arg}"
+            log_error "Unknown option: ${arg}"
             exit 1
             ;;
     esac
@@ -36,6 +37,11 @@ run_cmd() {
         return 0
     fi
     "$@"
+}
+
+is_pkg_installed() {
+    local pkg="$1"
+    command -v pacman >/dev/null 2>&1 && pacman -Qq "${pkg}" >/dev/null 2>&1
 }
 
 is_laptop() {
@@ -59,78 +65,94 @@ is_laptop() {
 print_thermal_notes() {
     cat <<'EOF'
 
---- Catatan Konfigurasi Suhu & Kipas Laptop ---
-1. Profil daya (power-profiles-daemon):
-   - Cek profil aktif : powerprofilesctl list
-   - Hemat daya       : powerprofilesctl set power-saver
-   - Seimbang         : powerprofilesctl set balanced
-   - Performa         : powerprofilesctl set performance
+--- Laptop Thermal & Fan Configuration Notes ---
+1. Power profiles (power-profiles-daemon):
+   - List profiles : powerprofilesctl list
+   - Power saver   : powerprofilesctl set power-saver
+   - Balanced      : powerprofilesctl set balanced
+   - Performance   : powerprofilesctl set performance
 
-2. Pemantauan suhu (opsional):
-   - Pasang `lm_sensors` lalu jalankan:
+2. Temperature monitoring (optional):
+   - Install `lm_sensors` and run:
        sudo pacman -S --needed lm_sensors
        sudo sensors-detect
        sensors
 
-3. Kontrol suhu/kipas lanjutan (pilih sesuai kebutuhan & perangkat):
-   - CPU Intel        : pertimbangkan `thermald` untuk menghindari throttling agresif.
-   - Kipas manual     : `fancontrol` (via pwmconfig) atau `nbfc-linux` jika EC laptop didukung.
-   - Alternatif daya  : `tlp` atau `auto-cpufreq` dapat dipakai sebagai PENGGANTI
-                        `power-profiles-daemon` (jangan diaktifkan bersamaan karena konflik).
+3. Advanced thermal/fan control (choose based on your hardware):
+   - Intel CPUs       : consider `thermald` to avoid aggressive throttling.
+   - Manual fan curve : `fancontrol` (via pwmconfig) or `nbfc-linux` if your EC is supported.
+   - Alternatives     : `tlp` or `auto-cpufreq` can REPLACE `power-profiles-daemon`
+                        (do not enable them together, as they will conflict).
 
-4. Tips laptop hybrid (Intel/AMD + NVIDIA):
-   - Pastikan dGPU tidak terus aktif saat idle agar suhu & konsumsi baterai tetap rendah.
-   - Periksa ventilasi dan pertimbangkan penggantian thermal paste jika suhu idle tinggi.
------------------------------------------------
+4. Hybrid laptop tips (Intel/AMD + NVIDIA):
+   - Ensure the dGPU does not stay powered on while idle to keep temps and battery drain low.
+   - Keep vents clean and consider repasting if idle temperatures remain high.
+------------------------------------------------
 EOF
 }
 
 main() {
-    log_info "Memulai modul 06-laptop-power.sh (opsional: manajemen daya laptop)."
+    log_info "Starting module 06-laptop-power.sh (optional: laptop power management)."
 
+    local laptop_status="no (no BAT* battery or laptop chassis detected)"
     if is_laptop; then
-        log_info "Perangkat terdeteksi sebagai laptop (baterai/chassis portable ditemukan)."
-    else
-        log_warn "Perangkat tidak terdeteksi sebagai laptop (tidak ada baterai BAT*)."
+        laptop_status="yes (battery/laptop chassis detected)"
     fi
 
-    if [[ "${DRY_RUN}" -eq 0 ]]; then
+    local ppd_status="not installed"
+    if is_pkg_installed power-profiles-daemon; then
+        ppd_status="already installed"
+    fi
+
+    local conflicts=()
+    if command -v systemctl >/dev/null 2>&1; then
         if systemctl is-active --quiet tlp.service 2>/dev/null || systemctl is-enabled --quiet tlp.service 2>/dev/null; then
-            log_warn "Service 'tlp' terdeteksi aktif/enabled. power-profiles-daemon dapat berkonflik dengan tlp."
+            conflicts+=("tlp.service")
         fi
         if systemctl is-active --quiet auto-cpufreq.service 2>/dev/null || systemctl is-enabled --quiet auto-cpufreq.service 2>/dev/null; then
-            log_warn "Service 'auto-cpufreq' terdeteksi aktif/enabled. power-profiles-daemon dapat berkonflik dengannya."
+            conflicts+=("auto-cpufreq.service")
         fi
     fi
+
+    printf '\n%b--- Analysis Summary: 06-laptop-power.sh ---%b\n' "${BOLD}" "${RESET}"
+    printf '  Laptop detected       : %s\n' "${laptop_status}"
+    printf '  power-profiles-daemon : %s\n' "${ppd_status}"
+    printf '  System service        : power-profiles-daemon.service\n'
+    if [[ "${#conflicts[@]}" -gt 0 ]]; then
+        printf '  Conflicts detected    : %s (may conflict with power-profiles-daemon)\n' "${conflicts[*]}"
+    else
+        printf '  Conflicts detected    : none\n'
+    fi
+    printf '%b--------------------------------------------%b\n\n' "${BOLD}" "${RESET}"
 
     if [[ "${DRY_RUN}" -eq 1 ]]; then
         run_cmd sudo pacman -S --needed power-profiles-daemon
         run_cmd sudo systemctl enable --now power-profiles-daemon.service
         print_thermal_notes
-        log_ok "Modul 06-laptop-power.sh (dry-run) selesai."
+        log_ok "Module 06-laptop-power.sh (dry-run) complete."
         return 0
     fi
 
     if [[ -t 0 ]]; then
         local confirm=""
-        read -r -p "Pasang dan aktifkan power-profiles-daemon? [y/N]: " confirm
+        read -r -p "Install and enable power-profiles-daemon? [y/N]: " confirm
         if [[ ! "${confirm}" =~ ^[Yy]$ ]]; then
-            log_info "Instalasi power-profiles-daemon dilewati."
+            log_info "power-profiles-daemon installation skipped."
             print_thermal_notes
             return 0
         fi
     else
-        log_warn "Input non-interaktif terdeteksi. Melewati modul opsional 06-laptop-power.sh."
+        log_warn "Non-interactive input detected. Skipping optional module 06-laptop-power.sh."
         print_thermal_notes
         return 0
     fi
 
-    log_info "Memasang power-profiles-daemon..."
+    log_info "Installing power-profiles-daemon..."
     run_cmd sudo pacman -S --needed power-profiles-daemon
     run_cmd sudo systemctl enable --now power-profiles-daemon.service
 
     print_thermal_notes
-    log_ok "Modul 06-laptop-power.sh selesai."
+    log_ok "Module 06-laptop-power.sh complete."
 }
 
 main "$@"

@@ -1,49 +1,50 @@
 # ArchSetup
 
-Skrip pondasi sistem modular berbasis Bash untuk **Arch Linux** dan **CachyOS**. Repositori ini menyiapkan sistem dasar, driver GPU, layanan audio/jaringan/Bluetooth, serta pondasi Wayland/Hyprland **tanpa** menambahkan aplikasi sampah ataupun mengubah konfigurasi tampilan dotfiles. Setelah selesai, Anda bebas memasang repositori dotfiles mana pun (misalnya **MinimalDots**) menggunakan GNU Stow.
+A modular Bash system foundation script for **Arch Linux**. This repository prepares the base system, GPU drivers, audio/networking/Bluetooth services, and the Wayland/Hyprland foundation **without** adding bloat or modifying your dotfile appearance. Once finished, you can apply any dotfile repository (such as **MinimalDots**) using GNU Stow.
 
 ---
 
-## Fitur & Prinsip Desain
+## Features & Design Principles
 
-- **Aman & Ketat**: seluruh skrip menggunakan `set -euo pipefail`.
-- **Idempotent**: semua perintah instalasi (`pacman -S`, `paru -S`, `makepkg -si`) memakai `--needed`, sehingga aman dijalankan berulang kali tanpa memasang ulang paket yang sudah mutakhir.
-- **Modular**: setiap komponen berada di skrip terpisah di `modules/` dan dapat dijalankan satuan, sebagian, atau sekaligus.
-- **Mode Simulasi (`--dry-run`)**: melihat seluruh perintah yang akan dijalankan tanpa memodifikasi sistem.
-- **Siap Laptop Hybrid**: modul GPU mendeteksi Intel, AMD, dan NVIDIA secara independen (misalnya Intel iGPU + NVIDIA GeForce 930MX).
-- **Bersih dari Dotfiles**: tidak membuat atau menimpa berkas di `~/.config`.
-
----
-
-## Prasyarat
-
-- Sistem berbasis **Arch Linux** atau **CachyOS** dengan koneksi internet aktif.
-- Akun **user biasa** yang memiliki akses `sudo` (jangan dijalankan sebagai `root` karena `makepkg`/`paru` menolak berjalan sebagai root).
-- Opsional: aktifkan repositori `[multilib]` di `/etc/pacman.conf` jika membutuhkan pustaka `lib32-*` (otomatis terdeteksi oleh modul GPU).
+- **Safe & Strict**: every script runs with `set -euo pipefail`.
+- **Idempotent**: all package installs (`pacman -S`, `paru -S`, `makepkg -si`) use `--needed`, making them safe to re-run without reinstalling up-to-date packages.
+- **Analysis Before Install**: `setup.sh` displays a **System Analysis Summary**, and each module prints a dedicated **Analysis Summary** (already installed vs. missing packages, hardware/service state, and potential conflicts) before installing anything.
+- **Modular**: every component lives in its own script under `modules/` and can be run individually, selectively, or all at once.
+- **Dry-Run Mode (`--dry-run`)**: preview every command that would run without making changes to your system.
+- **Hybrid GPU Ready**: the GPU module evaluates Intel, AMD, and NVIDIA independently (for example, Intel iGPU + NVIDIA GeForce 930MX).
+- **Dotfile-Free**: never creates or overwrites files in `~/.config`.
 
 ---
 
-## Struktur Repositori
+## Prerequisites
+
+- An **Arch Linux** installation with an active internet connection.
+- A **regular user account** with `sudo` privileges (do not run as `root`, since `makepkg`/`paru` refuse to run as root).
+- Optional: enable `[multilib]` in `/etc/pacman.conf` if you need `lib32-*` libraries (automatically detected by the GPU module).
+
+---
+
+## Repository Structure
 
 ```text
 ArchSetup/
-├── setup.sh                  # Skrip utama (menu interaktif, --all, --dry-run)
+├── setup.sh                  # Main script (interactive menu, --all, --dry-run)
 ├── modules/
-│   ├── 01-base.sh            # Update sistem, git, base-devel, stow, paru
-│   ├── 02-gpu-driver.sh      # Deteksi GPU otomatis via lspci & instalasi driver
+│   ├── 01-base.sh            # System update, git, base-devel, stow, paru
+│   ├── 02-gpu-driver.sh      # Auto-detect GPUs via lspci & install drivers
 │   ├── 03-audio-net.sh       # PipeWire, WirePlumber, NetworkManager, BlueZ
-│   ├── 04-wayland-core.sh    # Paket inti Wayland & Hyprland
-│   ├── 05-fonts-utils.sh     # Font esensial & utilitas desktop minimal
-│   └── 06-laptop-power.sh    # Opsional: manajemen daya & catatan suhu laptop
-├── LICENSE                   # Lisensi MIT
-└── README.md                 # Dokumentasi
+│   ├── 04-wayland-core.sh    # Core Wayland & Hyprland packages
+│   ├── 05-fonts-utils.sh     # Essential fonts & minimal desktop utilities
+│   └── 06-laptop-power.sh    # Optional: laptop power management & thermal notes
+├── LICENSE                   # MIT License
+└── README.md                 # Documentation
 ```
 
 ---
 
-## Cara Pakai
+## Usage
 
-### 1. Clone Repositori
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/khidir0mmku/ArchSetup.git
@@ -51,26 +52,26 @@ cd ArchSetup
 chmod +x setup.sh modules/*.sh
 ```
 
-### 2. Menjalankan `setup.sh`
+### 2. Run `setup.sh`
 
 ```bash
-# Menu interaktif (pilih satu nomor, beberapa nomor seperti '1 3 4' atau '1,3,4', 'a' semua, 'q' keluar)
+# Interactive menu (choose one number, multiple like '1 3 4' or '1,3,4', 'a' for all, 'q' to quit)
 ./setup.sh
 
-# Jalankan semua modul secara berurutan tanpa menu interaktif
+# Run all modules sequentially without the interactive menu
 ./setup.sh --all
 
-# Simulasikan perubahan tanpa menyentuh sistem
+# Preview actions without modifying the system
 ./setup.sh --dry-run
 ./setup.sh --all --dry-run
 
-# Lihat bantuan opsi
+# Show help options
 ./setup.sh --help
 ```
 
-### 3. Menjalankan Modul Secara Langsung
+### 3. Run Individual Modules
 
-Setiap modul bisa dieksekusi sendiri dan juga mendukung flag `--dry-run`:
+Each module can be executed directly and also supports `--dry-run`:
 
 ```bash
 ./modules/01-base.sh
@@ -83,106 +84,105 @@ Setiap modul bisa dieksekusi sendiri dan juga mendukung flag `--dry-run`:
 
 ---
 
-## Rincian Modul
+## Module Overview
 
-| Modul | Tujuan | Paket / Aksi Utama |
+| Module | Purpose | Packages / Actions |
 | --- | --- | --- |
-| `01-base.sh` | Pondasi dasar sistem & AUR helper | `pacman -Syu`, `git`, `base-devel`, `stow`, serta cek/install `paru` (dari repo pacman jika tersedia/CachyOS, atau build dari AUR via `makepkg -si --needed` di folder sementara) |
-| `02-gpu-driver.sh` | Deteksi GPU otomatis via `lspci` | Memasang `pciutils` bila `lspci` belum ada; mendeteksi Intel, AMD, NVIDIA modern, dan NVIDIA legacy (lihat rincian di bawah) |
-| `03-audio-net.sh` | Audio, jaringan, Bluetooth & systemd | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `networkmanager`, `bluez`, `bluez-utils` + otomatis `enable --now` service sistem & user |
-| `04-wayland-core.sh` | Pondasi inti Wayland / Hyprland | `hyprland`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`, `qt5-wayland`, `qt6-wayland`, `hyprpolkitagent`, `wl-clipboard` |
-| `05-fonts-utils.sh` | Font & utilitas esensial desktop | `ttf-jetbrains-mono-nerd`, `noto-fonts`, `noto-fonts-emoji`, `fastfetch`, `kitty`, `fish`, `nautilus`, `pavucontrol`, `grim`, `slurp`, `satty` + `fc-cache -f` |
-| `06-laptop-power.sh` | Opsional: daya & catatan suhu laptop | Deteksi laptop (baterai/chassis DMI), cek konflik `tlp`/`auto-cpufreq`, konfirmasi pemasangan `power-profiles-daemon`, serta menampilkan panduan suhu & kipas |
+| `01-base.sh` | Base system & AUR helper | `pacman -Syu`, `git`, `base-devel`, `stow`, and check/install `paru` (from pacman repos if available, or build from the AUR via `makepkg -si --needed` in a temp directory) |
+| `02-gpu-driver.sh` | Auto-detect GPU via `lspci` | Installs `pciutils` if `lspci` is missing; handles Intel, AMD, modern NVIDIA, and legacy NVIDIA (see details below) |
+| `03-audio-net.sh` | Audio, networking, Bluetooth & systemd | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `networkmanager`, `bluez`, `bluez-utils` + auto-enable system and user services |
+| `04-wayland-core.sh` | Core Wayland / Hyprland foundation | `hyprland`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`, `qt5-wayland`, `qt6-wayland`, `hyprpolkitagent`, `wl-clipboard` |
+| `05-fonts-utils.sh` | Fonts & essential desktop utilities | `ttf-jetbrains-mono-nerd`, `noto-fonts`, `noto-fonts-emoji`, `fastfetch`, `kitty`, `fish`, `nautilus`, `pavucontrol`, `grim`, `slurp`, `satty` + `fc-cache -f` |
+| `06-laptop-power.sh` | Optional: laptop power & thermal notes | Laptop detection (battery/DMI chassis), `tlp`/`auto-cpufreq` conflict check, confirmation to install `power-profiles-daemon`, and thermal/fan notes |
 
-### Catatan Khusus Modul `02-gpu-driver.sh`
+### Notes on `02-gpu-driver.sh`
 
-- **Intel**: memasang `mesa`, `vulkan-intel`, `intel-media-driver` (+ `lib32-mesa`, `lib32-vulkan-intel` jika `[multilib]` aktif). Untuk GPU Intel pra-Broadwell (Gen7 ke bawah), gunakan `libva-intel-driver` bila VA-API tidak berjalan.
-- **AMD**: memasang `mesa`, `vulkan-radeon` (+ `lib32-mesa`, `lib32-vulkan-radeon` jika `[multilib]` aktif).
-- **NVIDIA Modern**: mendeteksi header kernel yang terpasang (`linux`, `linux-lts`, `linux-zen`, `linux-hardened`, `linux-cachyos*`), lalu menawarkan `nvidia-open-dkms` (atau fallback `nvidia-dkms`), `nvidia-utils`, `egl-wayland` (+ `lib32-nvidia-utils` jika `[multilib]` aktif).
-- **NVIDIA Legacy** (mis. **GeForce 930MX / GM108**, Kepler, Maxwell awal): meminta konfirmasi pengguna sebelum memilih salah satu:
-  1. Pasang `nvidia-470xx-dkms` + `nvidia-470xx-utils` dari AUR melalui `paru`.
-  2. Pasang paket driver legacy dari repositori CachyOS (jika repo CachyOS aktif dan paket tersedia).
-  3. Lewati (tetap gunakan `nouveau` atau atur manual nanti).
-- **Hybrid GPU**: tiap vendor dievaluasi terpisah sehingga laptop Intel/AMD + NVIDIA sama-sama tertangani.
-- **VM / fallback**: jika vendor tidak dikenali (mis. virtio/llvmpipe), skrip memasang `mesa`.
+- **Intel**: installs `mesa`, `vulkan-intel`, `intel-media-driver` (+ `lib32-mesa`, `lib32-vulkan-intel` when `[multilib]` is enabled). For older Intel GPUs (pre-Broadwell / Gen7 or earlier), install `libva-intel-driver` if VA-API does not work.
+- **AMD**: installs `mesa`, `vulkan-radeon` (+ `lib32-mesa`, `lib32-vulkan-radeon` when `[multilib]` is enabled).
+- **Modern NVIDIA**: detects installed Arch kernel headers (`linux`, `linux-lts`, `linux-zen`, `linux-hardened`), then offers `nvidia-open-dkms` (or `nvidia-dkms` fallback), `nvidia-utils`, and `egl-wayland` (+ `lib32-nvidia-utils` when `[multilib]` is enabled).
+- **Legacy NVIDIA** (e.g., **GeForce 930MX / GM108**, Kepler, early Maxwell): asks for confirmation before choosing one of:
+  1. Install `nvidia-470xx-dkms` + `nvidia-470xx-utils` (+ `lib32-nvidia-470xx-utils` if `[multilib]` is enabled) from the AUR via `paru`.
+  2. Skip (keep `nouveau` or configure manually later).
+- **Hybrid GPU**: each vendor is evaluated separately so Intel/AMD + NVIDIA laptops are both configured.
+- **VM / fallback**: if no known vendor matches (e.g., virtio/llvmpipe), `mesa` is installed as a fallback.
 
-### Catatan Khusus Modul `03-audio-net.sh`
+### Notes on `03-audio-net.sh`
 
-- Service sistem `NetworkManager.service` dan `bluetooth.service` langsung diaktifkan dengan `sudo systemctl enable --now`.
-- Service user `pipewire.service`, `pipewire-pulse.service`, dan `wireplumber.service` diaktifkan otomatis jika sesi D-Bus user aktif (`$XDG_RUNTIME_DIR/bus`). Jika dijalankan dari TTY/chroot tanpa D-Bus, skrip otomatis fallback ke `systemctl --user enable` (atau memberi perintah manual).
-- Memberi peringatan bila paket `pulseaudio` masih terpasang agar tidak berkonflik dengan `pipewire-pulse`.
+- Enables system services `NetworkManager.service` and `bluetooth.service` with `sudo systemctl enable --now`.
+- Enables user services `pipewire.service`, `pipewire-pulse.service`, and `wireplumber.service` automatically when a user D-Bus session is active (`$XDG_RUNTIME_DIR/bus`). In TTY/chroot environments without D-Bus, it falls back to `systemctl --user enable` (or prints the manual command).
+- Reports a conflict warning in the analysis summary if `pulseaudio` is still installed.
 
-### Catatan Khusus Modul `06-laptop-power.sh`
+### Notes on `06-laptop-power.sh`
 
-- Bersifat **opsional** dan selalu meminta konfirmasi sebelum memasang `power-profiles-daemon`.
-- Mengecek apakah `tlp.service` atau `auto-cpufreq.service` sudah aktif/enabled karena dapat berkonflik dengan `power-profiles-daemon`.
-- Menampilkan ringkasan perintah `powerprofilesctl`, `lm_sensors`, `thermald`, `fancontrol`/`nbfc-linux`, serta tips suhu untuk laptop hybrid.
+- **Optional** and always asks for confirmation before installing `power-profiles-daemon`.
+- Checks whether `tlp.service` or `auto-cpufreq.service` is active/enabled since they conflict with `power-profiles-daemon`.
+- Prints quick-reference notes for `powerprofilesctl`, `lm_sensors`, `thermald`, `fancontrol`/`nbfc-linux`, and hybrid GPU thermal tips.
 
 ---
 
-## Verifikasi Setelah Instalasi
+## Post-Install Verification
 
-Lakukan **reboot** terlebih dahulu bila Anda baru memasang driver GPU atau memperbarui kernel, lalu periksa setiap komponen:
+**Reboot** first if you installed GPU drivers or updated the kernel, then verify each component:
 
 ```bash
-# 1. Alat dasar & AUR helper
+# 1. Base tools & AUR helper
 git --version && stow --version && paru --version
 
-# 2. GPU & modul kernel aktif
+# 2. GPU & active kernel module
 lspci -k | grep -A 3 -E 'VGA|3D|Display'
 
 # 3. Audio (PipeWire & WirePlumber)
 systemctl --user status pipewire pipewire-pulse wireplumber --no-pager
 pactl info | grep 'Server Name'
 
-# 4. Jaringan & Bluetooth
+# 4. Networking & Bluetooth
 systemctl status NetworkManager bluetooth --no-pager
 
-# 5. Wayland / Hyprland & font
+# 5. Wayland / Hyprland & fonts
 hyprctl version
 fc-list | grep -i 'JetBrainsMono' | head -n 5
 
-# 6. Daya laptop (bila menjalankan modul 06)
+# 6. Laptop power (if you ran module 06)
 powerprofilesctl list
 ```
 
 ---
 
-## Integrasi dengan Dotfiles (GNU Stow / MinimalDots)
+## Using with Dotfiles (GNU Stow / MinimalDots)
 
-Karena `ArchSetup` tidak menyentuh `~/.config`, Anda dapat langsung memasang dotfiles favorit Anda setelah modul selesai:
+Because `ArchSetup` does not touch `~/.config`, you can immediately apply your preferred dotfiles afterward:
 
 ```bash
-git clone <url-repo-dotfiles> ~/.dotfiles
+git clone <dotfiles-repo-url> ~/.dotfiles
 cd ~/.dotfiles
-stow <nama-paket>
+stow <package-name>
 ```
 
-> Untuk `hyprpolkitagent`, Anda bisa mengaktifkannya lewat `systemctl --user enable --now hyprpolkitagent` atau langsung dari konfigurasi `exec-once` di dotfiles Hyprland Anda.
+> For `hyprpolkitagent`, enable it via `systemctl --user enable --now hyprpolkitagent` or launch it from your Hyprland `exec-once` configuration.
 
 ---
 
-## Pemecahan Masalah Umum
+## Troubleshooting
 
-- **Pesan error "Jangan jalankan skrip ini sebagai root"**  
-  Jalankan kembali sebagai user biasa (`./setup.sh`), bukan dengan `sudo ./setup.sh`. Skrip akan meminta `sudo` hanya pada perintah yang memang membutuhkan hak akses root.
-- **NVIDIA proprietary + Hyprland tidak tampil / berkedip**  
-  Pastikan parameter kernel memuat `nvidia-drm.modeset=1` lalu perbarui konfigurasi bootloader/initramfs dan reboot.
-- **`paru` tidak ditemukan saat memilih opsi AUR di modul GPU**  
-  Jalankan `./modules/01-base.sh` terlebih dahulu untuk memasang `base-devel` dan `paru`.
-- **Service PipeWire gagal start di TTY / chroot**  
-  Lanjutkan setelah login ke sesi grafis/systemd user, lalu jalankan:
+- **"Do not run this script as root"**  
+  Run it as a regular user (`./setup.sh`), not with `sudo ./setup.sh`. The script invokes `sudo` only for commands that require root privileges.
+- **Proprietary NVIDIA + Hyprland fails to display / flickers**  
+  Ensure `nvidia-drm.modeset=1` is present in your kernel parameters, regenerate your bootloader/initramfs if needed, and reboot.
+- **`paru` not found when choosing the AUR option in the GPU module**  
+  Run `./modules/01-base.sh` first to install `base-devel` and `paru`.
+- **PipeWire user services fail to start in TTY / chroot**  
+  Log in to a graphical/systemd user session and run:
   ```bash
   systemctl --user enable --now pipewire.service pipewire-pulse.service wireplumber.service
   ```
-- **Konflik `power-profiles-daemon` dengan `tlp` / `auto-cpufreq`**  
-  Pilih satu saja sesuai kebutuhan; jangan mengaktifkan dua manajer daya secara bersamaan.
+- **Conflict between `power-profiles-daemon` and `tlp` / `auto-cpufreq`**  
+  Enable only one power manager at a time.
 
 ---
 
-## Kontribusi
+## Contributing & Verification
 
-Untuk menguji perubahan skrip tanpa memodifikasi sistem:
+To validate changes without modifying your system:
 
 ```bash
 chmod +x setup.sh modules/*.sh
@@ -192,6 +192,6 @@ for f in setup.sh modules/*.sh; do bash -n "$f" && echo "OK: $f"; done
 
 ---
 
-## Lisensi
+## License
 
-Proyek ini dirilis di bawah lisensi **MIT** — lihat berkas [LICENSE](LICENSE).
+Released under the **MIT** License — see [LICENSE](LICENSE).
