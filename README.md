@@ -92,7 +92,7 @@ Each module can be executed directly and also supports `--dry-run`:
 | `02-gpu-driver.sh` | Auto-detect GPU via `lspci` | Installs `pciutils` if `lspci` is missing; handles Intel, AMD, modern NVIDIA, and legacy NVIDIA (see details below) |
 | `03-audio-net.sh` | Audio, networking, Bluetooth & systemd | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `networkmanager`, `bluez`, `bluez-utils` + auto-enable system and user services |
 | `04-wayland-core.sh` | Core Wayland / Hyprland foundation | `hyprland`, `xdg-desktop-portal-hyprland`, `xdg-desktop-portal-gtk`, `qt5-wayland`, `qt6-wayland`, `hyprpolkitagent`, `wl-clipboard` |
-| `05-fonts-utils.sh` | Fonts & essential desktop utilities | `ttf-jetbrains-mono-nerd`, `noto-fonts`, `noto-fonts-emoji`, `fastfetch`, `kitty`, `fish`, `nautilus`, `pavucontrol`, `grim`, `slurp`, `satty` + `fc-cache -f` |
+| `05-fonts-utils.sh` | Fonts & essential desktop utilities | `ttf-jetbrains-mono-nerd`, `noto-fonts`, `noto-fonts-emoji`, `fastfetch`, `kitty`, `fish`, `nautilus`, `pavucontrol`, `brightnessctl`, `playerctl`, `libnotify`, `grim`, `slurp`, `satty` + `fc-cache -f` |
 | `06-laptop-power.sh` | Optional: laptop power & thermal notes | Laptop detection (battery/DMI chassis), `tlp`/`auto-cpufreq` conflict check, confirmation to install `power-profiles-daemon`, and thermal/fan notes |
 
 ### Notes on `02-gpu-driver.sh`
@@ -111,6 +111,11 @@ Each module can be executed directly and also supports `--dry-run`:
 - Enables system services `NetworkManager.service` and `bluetooth.service` with `sudo systemctl enable --now`.
 - Enables user services `pipewire.service`, `pipewire-pulse.service`, and `wireplumber.service` automatically when a user D-Bus session is active (`$XDG_RUNTIME_DIR/bus`). In TTY/chroot environments without D-Bus, it falls back to `systemctl --user enable` (or prints the manual command).
 - Reports a conflict warning in the analysis summary if `pulseaudio` is still installed.
+- `wireplumber` provides `wpctl` for volume up/down, speaker mute, and microphone mute controls.
+
+### Notes on `05-fonts-utils.sh`
+
+- Includes hardware/media key utilities: `brightnessctl` (screen backlight brightness), `playerctl` (media playback controls: play/pause, next, previous), and `libnotify` (pop-up notifications for volume/brightness changes).
 
 ### Notes on `06-laptop-power.sh`
 

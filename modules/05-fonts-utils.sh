@@ -71,6 +71,9 @@ main() {
         fish
         nautilus
         pavucontrol
+        brightnessctl
+        playerctl
+        libnotify
         grim
         slurp
         satty
